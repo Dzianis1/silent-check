@@ -95,6 +95,29 @@ The narrowing that matters is what a runner filter does: `scan packages --contra
 `defineCoverageCases` factory above. Judge a tree on the files your runner actually executes
 (`--ext` for a filename suffix, `--ignore` for a subtree), never on the directory name.
 
+### Preset for a vitest or jest monorepo
+
+Judge the files the runner executes, and nothing else:
+
+```console
+$ npx silent-check scan packages --contract auto \
+    --ext '.test.ts,.spec.ts,.test.tsx,.spec.tsx' \
+    --ignore '**/fixtures/**,**/build/**,**/node_modules/**,**/__snapshots__/**'
+```
+
+`--ext` is the runner filter (`*.test.*` files); `--ignore` removes trees the tool cannot judge.
+Neither is applied by default, so the same tree always gives the same answer for the same flags.
+
+### Non-goal: an autonomous `node:assert` script
+
+A script that imports `node:assert` and calls `assert.equal(...)` at top level exits 0 and prints no
+summary. `guard` reports it as `zero-checks`, and `scan` reports it as `no-entry`. That is deliberate:
+at run time, without a summary, `guard` cannot tell `node empty.js` from `node entry.test.js`, so it
+stays fail-closed. Documenting the boundary beats loosening the gate for one exception.
+
+There is no `assert` contract yet: wrap the script in `test()`/`describe()`, or keep its directory out of
+the scan. Run `guard` on the runner's own summary, never on a bare `node` invocation.
+
 ## Threat model
 
 `THREAT-MODEL.md` carries the STRIDE pass over the CLI: the trust boundaries feeding `scan` and
