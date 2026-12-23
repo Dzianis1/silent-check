@@ -1,0 +1,5 @@
+{
+  "args": ["scan", "does-not-exist"],
+  "exit": 2,
+  "kinds": []
+}

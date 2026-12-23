@@ -15,12 +15,15 @@ no-entry    test/fixture.mjs  (no export named run)
 2 file(s) scanned, 1 finding(s)
 
 $ npx silent-check scan . --export run --json
+$ npx silent-check scan packages --contract auto --ignore '**/fixtures/**,**/build/**'
 $ npx silent-check guard -- npm test
 
 $ npx silent-check guard --timeout 300000 -- npm test
 ```
 
-Exit 0 means no finding. Exit 1 means a finding. Exit 2 means the tool was called wrongly.
+Exit 0 means no finding. Exit 1 means a finding. Exit 2 means the tool was called wrongly — an
+unknown flag, a bad flag value, or a scan directory that does not exist. A mistyped path is an
+error, not a clean scan of zero files.
 
 ### `scan [dir]`
 
@@ -41,6 +44,11 @@ Exports are read statically: `export function run`, `export async function run`,
 
 `export` stays the default because it is the contract this tool's own harness uses; a `node:test`
 tree needs `--contract auto`. Without the flag you get one `no-entry` per test file.
+
+`--ignore` takes comma-separated globs matched against the path relative to the scanned directory
+(and against the `test/`-relative path), and prunes a matching subtree before it is read. `*` matches
+within one path segment, `**` crosses segments. A fixture directory, a vendored tree, or a build
+output is noise the tool cannot judge, so it is excluded rather than reported.
 
 ### `guard -- <command...>`
 
@@ -69,6 +77,23 @@ Not a test runner, not a coverage tool, not a linter. It follows relative re-exp
 your runner's output format beyond the summary lines above. A runner that prints two summary lines of
 the same kind is reported as `spoofed-summary`, never summed. Python, Go and other ecosystems are out
 of scope.
+
+**Single-file analysis, no cross-file resolution.** A test file whose `describe`/`it` calls live in a
+sibling helper — a table-driven factory such as `defineCoverageCases('config')` — is reported as
+`no-entry` under `--contract auto` or `register`, because the registrations are not in the file that
+is scanned. This is the known false positive of the static contract: name the factory's output in the
+same file, or add the helper to `--ignore`, or judge that tree with `--contract export` and an
+`--export` name the factory does satisfy.
+
+Measured on a real monorepo (vitest, read-only): `scan .` reported 1166 `no-entry` under the default
+`export` contract; `scan packages --contract auto` reported 59, of which ~30 are non-test helpers
+and fixtures, 7 are the cross-file factory case above, and the rest are vendored build trees. Zero
+`zero-checks`, `spoofed-summary`, `conflicting-summary` or `timeout` findings.
+
+The narrowing that matters is what a runner filter does: `scan packages --contract auto
+--ext '.test.ts,.spec.ts'` scanned 658 files and reported 7 findings, and all 7 are the
+`defineCoverageCases` factory above. Judge a tree on the files your runner actually executes
+(`--ext` for a filename suffix, `--ignore` for a subtree), never on the directory name.
 
 ## Threat model
 

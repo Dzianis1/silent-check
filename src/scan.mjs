@@ -122,10 +122,41 @@ async function exportReached(source, file, name, depth = 3) {
   }
   return false;
 }
-export async function scan({ dir, exportName = DEFAULT_EXPORT, contract = DEFAULT_CONTRACT, exts = DEFAULT_EXTS, testDirs = DEFAULT_TEST_DIRS }) {
+/** A plain extension (`.ts`) matches the last path segment; `a.b`-style values match a full
+ *  filename suffix, so a tree can be judged on its `*.test.ts` files only. */
+export function matchesName(name, exts) {
+  if (!Array.isArray(exts) || exts.length === 0) return false;
+  return exts.some((e) => (e.indexOf('.', 1) === -1 ? extname(name) === e : name.endsWith(e)));
+}
+
+const globToRe = (glob) => {
+  // A glob is a path fragment; `*` matches within one segment, `**` crosses segments.
+  let out = '';
+  for (let i = 0; i < glob.length; i += 1) {
+    const c = glob[i];
+    if (c === '*') {
+      if (glob[i + 1] === '*') { out += '.*'; i += 1; } else out += '[^/]*';
+    } else if (c === '?') out += '[^/]';
+    else out += escapeRe(c);
+  }
+  return new RegExp(`(?:^|/)${out}(?:/|$)`);
+};
+
+export function isIgnored(relPath, patterns) {
+  return patterns.some((re) => re.test(relPath));
+}
+
+/** Compile user-supplied ignore globs. An empty list ignores nothing. */
+export function compileIgnore(globs = []) {
+  return globs.filter((g) => typeof g === 'string' && g.length > 0).map(globToRe);
+}
+
+export async function scan({ dir, exportName = DEFAULT_EXPORT, contract = DEFAULT_CONTRACT, exts = DEFAULT_EXTS, testDirs = DEFAULT_TEST_DIRS, ignore = [] }) {
   const findings = [];
   let scanned = 0;
   const visited = new Set();
+  const ignoreRes = compileIgnore(ignore);
+  const relOf = (p) => p.replaceAll('\\', '/').replace(/^\.\//, '');
   async function walk(path, inTestDir) {
     // A symlinked directory is not descended into: following it can leave the target tree (I-2)
     // and a link back to an ancestor recurses without bound (D-2). One real directory is visited once.
@@ -146,12 +177,13 @@ export async function scan({ dir, exportName = DEFAULT_EXPORT, contract = DEFAUL
     for (const entry of entries) {
       if (entry.name === 'node_modules' || entry.name === '.git') continue;
       const full = join(path, entry.name);
+      if (ignoreRes.length && isIgnored(relOf(full), ignoreRes)) continue;
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
         await walk(full, inTestDir || testDirs.includes(entry.name));
         continue;
       }
-      if (!inTestDir || !exts.includes(extname(entry.name))) continue;
+      if (!inTestDir || !matchesName(entry.name, exts)) continue;
       scanned += 1;
       let source;
       try {
@@ -183,7 +215,13 @@ export async function scan({ dir, exportName = DEFAULT_EXPORT, contract = DEFAUL
 
     }
   }
+  let dirExists = true;
+  try {
+    await readdir(dir);
+  } catch {
+    dirExists = false;
+  }
   await walk(dir, testDirs.includes(basename(dir)));
   findings.sort((a, b) => a.path.localeCompare(b.path));
-  return { scanned, findings };
+  return { scanned, findings, dirExists };
 }

@@ -1,0 +1,5 @@
+{
+  "args": ["scan", ".", "--ignore", "test/fixtures/**"],
+  "exit": 0,
+  "kinds": []
+}

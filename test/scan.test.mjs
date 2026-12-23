@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { exportsName, scan } from '../src/scan.mjs';
+import { exportsName, scan, compileIgnore, matchesName } from '../src/scan.mjs';
 import { countChecks, guard } from '../src/guard.mjs';
 
 export async function run() {
@@ -65,6 +65,31 @@ export async function run() {
   } finally {
     await rm(linkDir, { recursive: true, force: true });
   }
+
+  // v0.2 --ignore: a glob prunes a subtree before it is scanned, so a helper tree stops being noise.
+  const igDir = await mkdtemp(join(tmpdir(), 'silent-check-ig-'));
+  try {
+    await mkdir(join(igDir, 'test', 'fixtures'), { recursive: true });
+    await writeFile(join(igDir, 'test', 'a.test.mjs'), 'export function run() {}\n');
+    await writeFile(join(igDir, 'test', 'fixtures', 'helper.js'), 'export const h = 1;\n');
+    const noIgnore = await scan({ dir: igDir });
+    ok(noIgnore.scanned === 2 && noIgnore.findings.length === 1, 'without --ignore a helper under fixtures/ is a finding');
+    const withIgnore = await scan({ dir: igDir, ignore: ['test/fixtures/**'] });
+    ok(withIgnore.scanned === 1 && withIgnore.findings.length === 0, 'with --ignore the fixture subtree is skipped');
+    ok(compileIgnore(['a/b']).length === 1, 'compileIgnore keeps a real pattern');
+  } finally {
+    await rm(igDir, { recursive: true, force: true });
+  }
+
+  // v0.2 --ext: a dotted value matches a filename suffix, so a runner filter is expressible.
+  ok(matchesName('a.test.ts', ['.ts']) === true, 'a plain extension matches the last segment');
+  ok(matchesName('a.test.ts', ['.test.ts']) === true, 'a dotted value matches a filename suffix');
+  ok(matchesName('a.spec.ts', ['.test.ts']) === false, 'a dotted value does not match a different suffix');
+
+  // v0.2: a missing scan directory is an error, not a silent pass.
+  const absent = await scan({ dir: join(tmpdir(), 'silent-check-absent-' + process.pid) });
+  ok(absent.dirExists === false, 'a missing directory is reported as missing');
+  ok(absent.scanned === 0 && absent.findings.length === 0, 'a missing directory yields no findings');
 
   // D-1: a runner that never exits is a finding, not a hang.
   const hang = guard({ command: process.execPath, args: ['-e', 'setTimeout(() => {}, 5000)'], minChecks: 1, cwd: process.cwd(), timeoutMs: 1000 });

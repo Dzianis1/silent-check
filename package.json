@@ -1,6 +1,6 @@
 {
   "name": "silent-check",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A green gate that never ran is not a gate. Reports test files the harness never executes, and runners that exit 0 having checked nothing.",
   "license": "MIT",
   "type": "module",

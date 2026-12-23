@@ -5,12 +5,12 @@ import { guard, DEFAULT_TIMEOUT_MS } from '../src/guard.mjs';
 
 const USAGE = [
   'usage:',
-  '  silent-check scan [dir] [--export <name>] [--contract export|register|auto] [--ext .mjs,.ts] [--test-dir test,tests] [--json]',
+  '  silent-check scan [dir] [--export <name>] [--contract export|register|auto] [--ext .mjs,.ts] [--test-dir test,tests] [--ignore pattern,pattern] [--json]',
   '  silent-check guard [--min-checks N] [--timeout MS] [--json] -- <command...>',
 ].join('\n');
 
 function parse(argv) {
-  const opts = { json: false, exportName: DEFAULT_EXPORT, contract: DEFAULT_CONTRACT, exts: [...DEFAULT_EXTS], testDirs: [...DEFAULT_TEST_DIRS], minChecks: 1, timeoutMs: DEFAULT_TIMEOUT_MS };
+  const opts = { json: false, exportName: DEFAULT_EXPORT, contract: DEFAULT_CONTRACT, exts: [...DEFAULT_EXTS], testDirs: [...DEFAULT_TEST_DIRS], ignore: [], minChecks: 1, timeoutMs: DEFAULT_TIMEOUT_MS };
   const pos = [];
   let cmdArgs = null;
   for (let i = 0; i < argv.length; i += 1) {
@@ -22,6 +22,7 @@ function parse(argv) {
     else if (a === '--contract') opts.contract = argv[++i];
     else if (a === '--ext') opts.exts = argv[++i].split(',').map((s) => (s.startsWith('.') ? s : '.' + s));
     else if (a === '--test-dir') opts.testDirs = argv[++i].split(',');
+    else if (a === '--ignore') opts.ignore = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
     else if (a === '--min-checks') opts.minChecks = Number(argv[++i]);
     else if (a === '--timeout') opts.timeoutMs = Number(argv[++i]);
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
@@ -61,7 +62,12 @@ async function main(argv) {
 
   if (command === 'scan') {
     const dir = pos[1] ?? '.';
-    const r = await scan({ dir, exportName: opts.exportName, contract: opts.contract, exts: opts.exts, testDirs: opts.testDirs });
+    const r = await scan({ dir, exportName: opts.exportName, contract: opts.contract, exts: opts.exts, testDirs: opts.testDirs, ignore: opts.ignore });
+    if (!r.dirExists) {
+      if (opts.json) console.log(JSON.stringify({ tool: 'silent-check', command: 'scan', dir, contract: opts.contract, error: 'scan directory does not exist', scanned: 0, findings: [] }, null, 2));
+      console.error(`silent-check: scan directory ${dir} does not exist`);
+      return 2;
+    }
     if (opts.json) console.log(JSON.stringify({ tool: 'silent-check', command: 'scan', dir, contract: opts.contract, scanned: r.scanned, findings: r.findings }, null, 2));
     else {
       printFindings(r.findings, false);
