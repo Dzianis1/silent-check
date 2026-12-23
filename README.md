@@ -1,0 +1,81 @@
+# silent-check
+
+A test gate that prints green is not a test gate that ran. silent-check reports the two ways a
+JavaScript/TypeScript test suite goes silently empty: a test file the harness never exports in, and a
+runner that exits 0 having performed no checks.
+
+It is a static reader. It does not execute your tests, installs no dependencies, and phone home is
+not a feature it has.
+
+## Usage
+
+```console
+$ npx silent-check scan test
+no-entry    test/fixture.mjs  (no export named run)
+2 file(s) scanned, 1 finding(s)
+
+$ npx silent-check scan . --export run --json
+$ npx silent-check guard -- npm test
+
+$ npx silent-check guard --timeout 300000 -- npm test
+```
+
+Exit 0 means no finding. Exit 1 means a finding. Exit 2 means the tool was called wrongly.
+
+### `scan [dir]`
+
+Every `.mjs`, `.cjs`, `.js`, `.ts`, `.mts`, `.cts` file under a test directory (`test`, `tests`,
+`__tests__`, `spec`, `__spec__` by default) must export one named entry point, `run` unless `--export`
+says otherwise. A file that does not is reported as `no-entry`. `export default` does not satisfy a
+named export, because a harness looking for a name does not find it.
+
+Exports are read statically: `export function run`, `export async function run`, `export const run`,
+`export { run }`, `exports.run = …`, `module.exports.run = …`, `module.exports = { run }`.
+
+`--contract` picks what a test file is checked against:
+
+- `export` (default) — the file must export the named entry point.
+- `register` — a check is registered by a call, so the file must call `test`/`it`/`describe`/`suite`;
+  the `node:test` runner needs no export at all. A file that loads and registers nothing is `no-entry`.
+- `auto` — per file: a file that registers a check is judged by `register`, the rest by `export`.
+
+`export` stays the default because it is the contract this tool's own harness uses; a `node:test`
+tree needs `--contract auto`. Without the flag you get one `no-entry` per test file.
+
+### `guard -- <command...>`
+
+Runs the command and counts the checks its summary reports (`# pass N` and `ℹ pass N` from
+node:test, `N passed` from jest and vitest, `N passing` from mocha). If the command exits 0 with fewer checks than `--min-checks`
+(default 1), the finding is `zero-checks`. When the runner exits non-zero, silent-check passes that exit
+code through and reports no finding of its own: a red runner is not a silent one.
+
+The count is a heuristic read from summary lines. A runner whose summary this pattern does not
+recognise is reported as zero checks, never as green.
+
+## Fixtures
+
+`fixtures/<case>/expect.json` states the exit code and finding kinds the CLI must return for that case,
+and `node scripts/self-gate.mjs` runs every fixture plus a scan of this repository's own `test/`. A
+fixture without an expectation fails the gate, so a new case cannot enter unjudged.
+
+Fixtures and `scripts/` are repository-only: they are not in the npm package, so `npm test` there
+needs a clone. The published package carries `bin/`, `src/`, this README, `THREAT-MODEL.md` and the
+two licences.
+
+## Limits
+
+Not a test runner, not a coverage tool, not a linter. It follows relative re-exports up to three hops
+(`export { run } from './x'`, `export * from './x'`), does not evaluate TypeScript, and does not know
+your runner's output format beyond the summary lines above. A runner that prints two summary lines of
+the same kind is reported as `spoofed-summary`, never summed. Python, Go and other ecosystems are out
+of scope.
+
+## Threat model
+
+`THREAT-MODEL.md` carries the STRIDE pass over the CLI: the trust boundaries feeding `scan` and
+`guard`, the closed entries (re-export follow, summary-line spoofing, symlink walk, runner timeout),
+the accepted ones (tree is untrusted input, CI log is the record), and what would refute each.
+
+## Licence
+
+MIT. See `LICENSE`.

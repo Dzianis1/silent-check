@@ -1,0 +1,10 @@
+{
+  "args": [
+    "scan",
+    "."
+  ],
+  "exit": 1,
+  "kinds": [
+    "no-entry"
+  ]
+}

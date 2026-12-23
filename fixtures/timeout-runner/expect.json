@@ -1,0 +1,5 @@
+{
+  "args": ["guard", "--timeout", "1500", "--", "node", "runner.mjs"],
+  "exit": 1,
+  "kinds": ["timeout"]
+}

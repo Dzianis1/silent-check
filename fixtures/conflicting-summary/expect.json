@@ -1,0 +1,5 @@
+{
+  "args": ["guard", "--", "node", "runner.mjs"],
+  "exit": 1,
+  "kinds": ["conflicting-summary"]
+}

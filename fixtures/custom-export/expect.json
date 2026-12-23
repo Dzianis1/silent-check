@@ -1,0 +1,10 @@
+{
+  "args": [
+    "scan",
+    ".",
+    "--export",
+    "taskCheck"
+  ],
+  "exit": 0,
+  "kinds": []
+}

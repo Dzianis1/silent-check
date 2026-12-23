@@ -1,0 +1,77 @@
+/** Unit checks. `run` is the entry point this project's own scan expects. */
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { exportsName, scan } from '../src/scan.mjs';
+import { countChecks, guard } from '../src/guard.mjs';
+
+export async function run() {
+  let checks = 0;
+  const ok = (cond, msg) => { checks += 1; assert.ok(cond, msg); };
+
+  ok(exportsName('export function run() {}', 'run'), 'named function export');
+  ok(exportsName('export async function run() {}', 'run'), 'async function export');
+  ok(exportsName('export const run = () => {}', 'run'), 'const arrow export');
+  ok(exportsName('export { run }', 'run'), 'export list');
+  ok(exportsName('export { run as run }', 'run'), 'export list with alias');
+  ok(exportsName('const run = 1; export { run }', 'run'), 'list after declaration');
+  ok(exportsName('exports.run = async () => {}', 'run'), 'commonjs property');
+  ok(exportsName('module.exports.run = () => {}', 'run'), 'module.exports property');
+  ok(exportsName('module.exports = { run }', 'run'), 'commonjs object shorthand');
+  ok(exportsName('module.exports = { run: fn }', 'run'), 'commonjs object property');
+  ok(!exportsName('export default function () {}', 'run'), 'default export is not a named export');
+  ok(!exportsName('export const runner = 1', 'run'), 'a longer name does not satisfy run');
+  ok(!exportsName('export { runner as other }', 'run'), 'alias to another name');
+  ok(!exportsName('const run = 1', 'run'), 'a local binding is not exported');
+  ok(exportsName('export function check() {}', 'check'), 'custom export name');
+
+  const dir = await mkdtemp(join(tmpdir(), 'silent-check-'));
+  try {
+    await mkdir(join(dir, 'test'), { recursive: true });
+    await writeFile(join(dir, 'test', 'good.test.mjs'), 'export function run() {}\n');
+    await writeFile(join(dir, 'test', 'silent.test.mjs'), 'export const x = 1;\n');
+    await writeFile(join(dir, 'test', 'ignored.txt'), 'not a module\n');
+    await mkdir(join(dir, 'src'), { recursive: true });
+    await writeFile(join(dir, 'src', 'lib.mjs'), 'export const y = 2;\n');
+    const r = await scan({ dir });
+    ok(r.scanned === 2, 'only js modules under test/ are scanned');
+    ok(r.findings.length === 1, 'one silent file found');
+    ok(r.findings[0].kind === 'no-entry', 'finding kind');
+    ok(r.findings[0].path.endsWith('silent.test.mjs'), 'finding names the file');
+    const custom = await scan({ dir: join(dir, 'test'), exportName: 'nope' });
+    ok(custom.findings.length === 2, 'a directory named like a test dir is scanned directly');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+
+  ok(countChecks('# tests 3\n# pass 3\n# fail 0\n') === 3, 'node:test TAP summary');
+  ok(countChecks('Tests: 4 passed, 4 total\n') === 4, 'jest summary');
+  ok(countChecks('5 passing (12ms)\n') === 5, 'mocha summary');
+  ok(countChecks('no summary\n') === 0, 'unknown summary counts zero');
+
+  // Symlink controls (I-2, D-2): a link is neither followed nor descended into.
+  const linkDir = await mkdtemp(join(tmpdir(), 'silent-check-link-'));
+  try {
+    await mkdir(join(linkDir, 'test'), { recursive: true });
+    await writeFile(join(linkDir, 'test', 'a.test.mjs'), 'export function run() {}\n');
+    await mkdir(join(linkDir, 'outside'), { recursive: true });
+    await writeFile(join(linkDir, 'outside', 'leak.mjs'), 'export const x = 1;\n');
+    await symlink(join(linkDir, 'outside'), join(linkDir, 'test', 'link'));
+    await symlink(join(linkDir, 'test'), join(linkDir, 'test', 'loop'));
+    const linked = await scan({ dir: linkDir });
+    ok(linked.scanned === 1, 'a symlinked directory is not scanned');
+    ok(linked.findings.length === 0, 'a file outside the tree does not become a finding');
+  } finally {
+    await rm(linkDir, { recursive: true, force: true });
+  }
+
+  // D-1: a runner that never exits is a finding, not a hang.
+  const hang = guard({ command: process.execPath, args: ['-e', 'setTimeout(() => {}, 5000)'], minChecks: 1, cwd: process.cwd(), timeoutMs: 1000 });
+  ok(hang.timedOut === true, 'a runner past the timeout is marked timedOut');
+  ok(hang.findings.some((f) => f.kind === 'timeout'), 'a timeout is reported as a finding');
+
+  return checks;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) console.log(`${await run()} checks`);

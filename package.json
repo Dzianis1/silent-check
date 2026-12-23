@@ -1,0 +1,31 @@
+{
+  "name": "silent-check",
+  "version": "0.1.0",
+  "description": "A green gate that never ran is not a gate. Reports test files the harness never executes, and runners that exit 0 having checked nothing.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "silent-check": "bin/silent-check.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "THREAT-MODEL.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "self-gate": "node scripts/self-gate.mjs",
+    "unit": "node scripts/unit.mjs",
+    "test": "node scripts/unit.mjs && node scripts/self-gate.mjs"
+  },
+  "keywords": [
+    "test",
+    "ci",
+    "gate",
+    "lint"
+  ]
+}
