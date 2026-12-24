@@ -118,6 +118,26 @@ stays fail-closed. Documenting the boundary beats loosening the gate for one exc
 There is no `assert` contract yet: wrap the script in `test()`/`describe()`, or keep its directory out of
 the scan. Run `guard` on the runner's own summary, never on a bare `node` invocation.
 
+## Field notes: measured on real repositories
+
+Shallow clones, `--contract auto`, `--ext '.test.js,.spec.js,.test.ts,.spec.ts,.test.mjs,.spec.mjs'`.
+
+| repository | files scanned | findings | what the findings are |
+|---|---|---|---|
+| axios/axios | 142 | 2 | `tests/**/formBodyLength*.test.js`: two lines that import a helper and call it |
+| expressjs/express | 0 | 0 | its tests are `test/*.js` with no `.test` in the name, so no file matches |
+| iamkun/dayjs | 94 | 0 | — |
+| this harness tree | 818 | 19 | all `no-entry`; plus `guard` reports one real `zero-checks` |
+
+The two axios findings are not bugs and not false positives: the file registers its checks inside the
+imported `formBodyLengthCases.js`, and without cross-file resolution a delegated test and an empty one
+look the same. silent-check reports what it can prove from one file and stops there. The same reason
+behind `guard`'s fail-closed `zero-checks` on a bare `node:assert` script: an unreadable summary is a
+finding, never a green verdict.
+
+What this does not show: it is not a survey of the JavaScript ecosystem. Four repositories, one
+afternoon, no claim beyond the table.
+
 ## Threat model
 
 `THREAT-MODEL.md` carries the STRIDE pass over the CLI: the trust boundaries feeding `scan` and
