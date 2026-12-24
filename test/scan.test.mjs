@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { exportsName, scan, compileIgnore, matchesName } from '../src/scan.mjs';
+import { exportsName, scan, compileIgnore, matchesName, hasRegistration } from '../src/scan.mjs';
 import { countChecks, guard } from '../src/guard.mjs';
 
 export async function run() {
@@ -95,6 +95,12 @@ export async function run() {
   const hang = guard({ command: process.execPath, args: ['-e', 'setTimeout(() => {}, 5000)'], minChecks: 1, cwd: process.cwd(), timeoutMs: 1000 });
   ok(hang.timedOut === true, 'a runner past the timeout is marked timedOut');
   ok(hang.findings.some((f) => f.kind === 'timeout'), 'a timeout is reported as a finding');
+
+  // v0.3: registration forms chained through a modifier still register a check.
+  ok(hasRegistration("Deno.test('x', () => {})"), 'Deno.test registers a check');
+  ok(hasRegistration("it.runIf(true)('x', () => {})"), 'a modifier-chained registration counts');
+  ok(hasRegistration("describe.each([1])('x', () => it('y', () => {}))"), 'describe.each registers a check');
+  ok(!hasRegistration('export function run() {}'), 'a plain export is not a registration');
 
   return checks;
 }

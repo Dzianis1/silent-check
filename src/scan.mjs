@@ -21,7 +21,9 @@ export const DEFAULT_EXPORT = 'run';
 export const DEFAULT_CONTRACT = 'export';
 
 /** Registrations that make node:test run at least one check when the file is loaded. */
-const REGISTER_RE = /(?:^|[^\w$.])(?:test|it|describe|suite)\s*(?:\.\s*(?:only|skip|todo|concurrent|failing|expect))?\s*\(/;
+// A registration call is `test(`, `describe.each(table)(` , `it.runIf(cond)(` , `Deno.test(` — a name
+// followed by any chain of modifier calls (`each`, `runIf`, `skip`, …) and then the registering call.
+const REGISTER_RE = /(?:^|[^\w$.])(?:test|it|describe|suite|Deno\.test)(?:\s*\.\s*[A-Za-z_$][\w$]*)?(?:\s*\([^()]*\))?\s*(?:\.\s*[A-Za-z_$][\w$]*(?:\s*\([^()]*\))?)*\s*\(/;
 
 /** True when the source registers a node:test check by calling a registration function. */
 export function hasRegistration(source) {
