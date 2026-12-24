@@ -127,7 +127,6 @@ Shallow clones, `--contract auto`, `--ext '.test.js,.spec.js,.test.ts,.spec.ts,.
 | axios/axios | 142 | 2 | `tests/**/formBodyLength*.test.js`: two lines that import a helper and call it |
 | expressjs/express | 0 | 0 | its tests are `test/*.js` with no `.test` in the name, so no file matches |
 | iamkun/dayjs | 94 | 0 | — |
-| this harness tree | 818 | 19 | all `no-entry`; plus `guard` reports one real `zero-checks` |
 
 The two axios findings are not bugs and not false positives: the file registers its checks inside the
 imported `formBodyLengthCases.js`, and without cross-file resolution a delegated test and an empty one
