@@ -134,7 +134,7 @@ look the same. silent-check reports what it can prove from one file and stops th
 behind `guard`'s fail-closed `zero-checks` on a bare `node:assert` script: an unreadable summary is a
 finding, never a green verdict.
 
-What this does not show: it is not a survey of the JavaScript ecosystem. Four repositories, one
+What this does not show: it is not a survey of the JavaScript ecosystem. Three repositories, one
 afternoon, no claim beyond the table.
 
 ## Threat model
