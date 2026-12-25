@@ -23,6 +23,18 @@ const JEST_PASS_RE = /^[\s=]*(?:Tests:\s*)?(\d+)\s+passed\b[^\n]*$/gm;
  * count only decides whether a green exit ran at least `minChecks`. */
 const PYTEST_PASS_RE = /^[\s=]*(?:\d+\s+(?:failed|error|errors|skipped|deselected|xfailed),?\s*)+(\d+)\s+passed\b[^\n]*$/gm;
 const MOCHA_PASS_RE = /^\s*(\d+)\s+passing\s*(?:\([^)]*\))?\s*$/gm;
+/* `go test ./...` prints one line per package: `ok  \tgithub.com/x/y\t0.123s` and, for a package
+ * with no test files, `ok  \tgithub.com/x/y\t[no test files]`. Go does not print a number, so the
+ * count is the number of `ok` lines — one package reported green is one check that ran. A `FAIL`
+ * line is not counted: the exit code is non-zero there and the guard passes it through. */
+const GO_PKG_RE = /^ok\s+\S+\s+(?:[0-9.]+s|\(cached\))\s*$/gm;
+
+/* One matching line is one package reported green, so the count is the number of lines.
+ * `go test` prints no number of its own, unlike TAP/jest/pytest/mocha. */
+function goPkgs(output) {
+  const n = [...output.matchAll(GO_PKG_RE)].length;
+  return { total: n, n };
+}
 /** node:test's spec reporter: `ℹ pass 12`. Same shape as TAP `# pass 12`, different sigil. */
 const NODE_SPEC_PASS_RE = /^\s*(?:ℹ|i)\s*pass\s+(\d+)\s*$/gm;
 
@@ -47,12 +59,19 @@ export function countChecksStrict(output) {
     { name: 'pytest', re: PYTEST_PASS_RE, sums: sumAll(output, PYTEST_PASS_RE) },
     { name: 'mocha', re: MOCHA_PASS_RE, sums: sumAll(output, MOCHA_PASS_RE) },
     { name: 'node-spec', re: NODE_SPEC_PASS_RE, sums: sumAll(output, NODE_SPEC_PASS_RE) },
+    { name: 'go', re: GO_PKG_RE, sums: goPkgs(output) },
   ];
   const present = kinds.filter((k) => k.sums.n > 0);
   if (present.length === 0) return { checks: 0, kind: null, spoofed: false, conflict: false };
-  if (present.some((k) => k.sums.n > 1)) return { checks: present[0].sums.total, kind: null, spoofed: true, conflict: false };
+  /* `go test ./...` prints one `ok` line per package, so many lines of one kind are the runner's
+   * normal output, not a forged second summary: that kind sums instead of being flagged spoofed.
+   * Per-line counting stays for TAP/jest/mocha/node-spec, whose summary is one line per run. */
+  const multi = present.filter((k) => k.sums.n > 1);
+  const spoofed = multi.some((k) => k.name !== 'go');
+  if (spoofed) return { checks: present[0].sums.total, kind: null, spoofed: true, conflict: false };
   if (present.length > 1) return { checks: present[0].sums.total, kind: null, spoofed: false, conflict: true };
   const only = present[0];
+  if (only.name === 'go') return { checks: only.sums.total, kind: 'go', spoofed: false, conflict: false };
   const matches = [...output.matchAll(only.re)];
   return { checks: Number(matches[matches.length - 1][1]), kind: only.name, spoofed: false, conflict: false };
 }

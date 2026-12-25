@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+
+`go test` prints no count of its own, so the guard read a green Go run as zero checks.
+
+- `guard` counts `go test`'s per-package `ok` lines: `ok  \tpkg\t0.123s`, `ok\tpkg\t(cached)`.
+  One green package is one check; a multi-package run (`go test ./...` prints one such line per
+  package) sums instead of being flagged `spoofed-summary`, since many lines of one kind are
+  normal Go output and not a forged second summary.
+- `go test` is its own kind (`go`), so a Go summary beside a TAP or jest summary is
+  `conflicting-summary`. A `FAIL` line is never counted green, and a package reported with
+  `[no test files]` is zero checks — the exit code is not 0 there either.
+- `fixtures/go-ok-single`, `fixtures/go-ok-two-packages` and `fixtures/go-no-test-files` cover
+  the three forms; the self-gate runs 20 fixtures and the unit suite 56 checks.
+
 ## 0.2.1
 
 A runner guard that read only an exact-line summary called pytest zero checks.

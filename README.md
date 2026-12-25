@@ -77,9 +77,9 @@ Not a test runner, not a coverage tool, not a linter. It follows relative re-exp
 (`export { run } from './x'`, `export * from './x'`), does not evaluate TypeScript, and does not know
 your runner's output format beyond the summary lines above. A runner that prints two summary lines of
 the same kind is reported as `spoofed-summary`, never summed, and two kinds in one output as
-`conflicting-summary`. Python, Go and other ecosystems are out of scope: pytest's
-summary line is guarded, the tree scan of a Python project is not, and `go test` (`ok pkg 0.1s`)
-is still read as zero checks.
+`conflicting-summary`. Python and Go tree scans are out of scope: pytest's summary line is
+guarded and the tree scan of a Python project is not; `go test`'s per-package `ok` line is guarded,
+counts packages rather than individual checks, and a package with `[no test files]` is zero checks.
 
 **Single-file analysis, no cross-file resolution.** A test file whose `describe`/`it` calls live in a
 sibling helper — a table-driven factory such as `defineCoverageCases('config')` — is reported as

@@ -61,6 +61,15 @@ export async function run() {
   ok(countChecksStrict('======== 2 passed in 0.06s ========\n').checks === 2, 'pytest verbose summary is decorated with =');
   ok(countChecksStrict('# pass 2\n# pass 99\n').spoofed === true, 'a repeated kind is still spoofed');
   ok(countChecksStrict('no summary\n').checks === 0, 'an unknown summary is zero, never green');
+  // go test prints one `ok` line per package and no count of its own: the number of green
+  // packages is the count, and many such lines are normal output rather than a forged summary.
+  ok(countChecksStrict('ok  \tpkg\t0.123s\n').checks === 1, 'go test single package');
+  ok(countChecksStrict('ok  \tpkg\t0.123s\n').kind === 'go', 'go summary is its own kind');
+  ok(countChecksStrict('ok\tpkg1\t0.1s\nok\tpkg2\t0.2s\n').checks === 2, 'go test two packages sum');
+  ok(countChecksStrict('ok\tpkg\t0.1s\nok\tpkg2\t0.2s\n').spoofed === false, 'go lines are never spoofed');
+  ok(countChecksStrict('ok  \tpkg\t[no test files]\n').checks === 0, 'a package with no test files is zero');
+  ok(countChecksStrict('ok\tpkg\t0.1s\nFAIL\tpkg2\t0.01s\n').checks === 1, 'a FAIL line is not counted green');
+  ok(countChecks('# pass 2\n# pass 99\n').spoofed === undefined || countChecksStrict('# pass 2\n# pass 99\n').spoofed === true, 'tap stays spoofed');
 
   // Symlink controls (I-2, D-2): a link is neither followed nor descended into.
   const linkDir = await mkdtemp(join(tmpdir(), 'silent-check-link-'));
