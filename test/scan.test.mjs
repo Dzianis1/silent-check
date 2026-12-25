@@ -49,6 +49,18 @@ export async function run() {
   ok(countChecks('Tests: 4 passed, 4 total\n') === 4, 'jest summary');
   ok(countChecks('5 passing (12ms)\n') === 5, 'mocha summary');
   ok(countChecks('no summary\n') === 0, 'unknown summary counts zero');
+  // pytest and vitest summaries carry a duration or a total after the passed count.
+  ok(countChecks('3 passed in 0.45s\n') === 3, 'pytest green summary');
+  ok(countChecks('1 failed, 2 passed in 1.2s\n') === 2, 'pytest mixed summary');
+
+  const { countChecksStrict } = await import('../src/guard.mjs');
+  ok(countChecksStrict('3 passed in 0.45s\n').checks === 3, 'strict count reads pytest green');
+  ok(countChecksStrict('3 passed in 0.45s\n').kind === 'jest', 'pytest green is the jest-shaped summary');
+  ok(countChecksStrict('1 failed, 2 passed in 1.2s\n').kind === 'pytest', 'pytest mixed is its own kind');
+  ok(countChecksStrict('Tests: 4 passed, 4 total\n').checks === 4, 'vitest total suffix');
+  ok(countChecksStrict('======== 2 passed in 0.06s ========\n').checks === 2, 'pytest verbose summary is decorated with =');
+  ok(countChecksStrict('# pass 2\n# pass 99\n').spoofed === true, 'a repeated kind is still spoofed');
+  ok(countChecksStrict('no summary\n').checks === 0, 'an unknown summary is zero, never green');
 
   // Symlink controls (I-2, D-2): a link is neither followed nor descended into.
   const linkDir = await mkdtemp(join(tmpdir(), 'silent-check-link-'));

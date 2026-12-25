@@ -1,0 +1,10 @@
+{
+  "args": [
+    "guard",
+    "--",
+    "node",
+    "runner.mjs"
+  ],
+  "exit": 0,
+  "kinds": []
+}

@@ -13,7 +13,15 @@ const COUNT_RE = /(?:^|\s)(\d+)\s+(?:passing|passed)\b|#\s*pass\s+(\d+)|^\s*(?:�
 
 /** Summary lines grouped by kind: TAP `# pass N`, jest/vitest `N passed`, mocha `N passing`. */
 const TAP_PASS_RE = /^#\s*pass\s+(\d+)\s*$/gm;
-const JEST_PASS_RE = /^\s*(\d+)\s+passed\s*$/gm;
+/* A jest/vitest summary line carries the total and a duration: `Tests: 4 passed, 4 total`,
+ * `3 passed in 0.45s`, and pytest decorates its summary with `=`: `===== 2 passed in 0.06s =====`.
+ * The old exact-line pattern saw none of these and reported zero checks. */
+const JEST_PASS_RE = /^[\s=]*(?:Tests:\s*)?(\d+)\s+passed\b[^\n]*$/gm;
+/* pytest with any preceding counters: `1 failed, 2 passed in 1.20s`, `1 failed, 2 errors, 3 passed`.
+ * A bare `3 passed in 0.45s` is matched by JEST_PASS_RE, so a pytest run contributes kind `jest`.
+ * A red pytest summary is zero-counted on purpose: the exit code carries the failure, and the
+ * count only decides whether a green exit ran at least `minChecks`. */
+const PYTEST_PASS_RE = /^[\s=]*(?:\d+\s+(?:failed|error|errors|skipped|deselected|xfailed),?\s*)+(\d+)\s+passed\b[^\n]*$/gm;
 const MOCHA_PASS_RE = /^\s*(\d+)\s+passing\s*(?:\([^)]*\))?\s*$/gm;
 /** node:test's spec reporter: `ℹ pass 12`. Same shape as TAP `# pass 12`, different sigil. */
 const NODE_SPEC_PASS_RE = /^\s*(?:ℹ|i)\s*pass\s+(\d+)\s*$/gm;
@@ -36,6 +44,7 @@ export function countChecksStrict(output) {
   const kinds = [
     { name: 'tap', re: TAP_PASS_RE, sums: sumAll(output, TAP_PASS_RE) },
     { name: 'jest', re: JEST_PASS_RE, sums: sumAll(output, JEST_PASS_RE) },
+    { name: 'pytest', re: PYTEST_PASS_RE, sums: sumAll(output, PYTEST_PASS_RE) },
     { name: 'mocha', re: MOCHA_PASS_RE, sums: sumAll(output, MOCHA_PASS_RE) },
     { name: 'node-spec', re: NODE_SPEC_PASS_RE, sums: sumAll(output, NODE_SPEC_PASS_RE) },
   ];

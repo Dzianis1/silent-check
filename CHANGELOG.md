@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.1
+
+A runner guard that read only an exact-line summary called pytest zero checks.
+
+- `guard` counts pytest's summary: `3 passed in 0.45s`, `1 failed, 2 passed in 1.2s`, and the
+  verbose form decorated with `=` (`==== 2 passed in 0.06s ====`). A jest/vitest line carrying
+  a total or a duration (`Tests: 4 passed, 4 total`) is read too. Before this, a green pytest run
+  exited 0 with `checks 0` and was reported as `zero-checks`.
+- A mixed pytest line is its own kind (`pytest`), so a jest-shaped and a pytest-shaped summary in
+  one output is `conflicting-summary`; a bare `N passed in Xs` line is jest-shaped, which is the
+  same shape as jest's own. Both readings are fail-closed: a repeated kind is `spoofed-summary`,
+  an unknown summary stays zero.
+- `fixtures/pytest-summary`, `fixtures/pytest-mixed-summary` and `fixtures/pytest-verbose-summary`
+  cover the three forms; the self-gate runs 17 fixtures and the unit suite 49 checks.
+
 ## 0.2.0
 
 A scan directory that does not exist is now an error, not a clean scan of zero files.

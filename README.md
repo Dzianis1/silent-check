@@ -53,7 +53,8 @@ output is noise the tool cannot judge, so it is excluded rather than reported.
 ### `guard -- <command...>`
 
 Runs the command and counts the checks its summary reports (`# pass N` and `ℹ pass N` from
-node:test, `N passed` from jest and vitest, `N passing` from mocha). If the command exits 0 with fewer checks than `--min-checks`
+node:test, `N passed` from jest and vitest, `N passing` from mocha, and pytest's
+`[N failed, ]M passed in X.XXs` — bare or decorated with `====`). If the command exits 0 with fewer checks than `--min-checks`
 (default 1), the finding is `zero-checks`. When the runner exits non-zero, silent-check passes that exit
 code through and reports no finding of its own: a red runner is not a silent one.
 
@@ -75,8 +76,10 @@ two licences.
 Not a test runner, not a coverage tool, not a linter. It follows relative re-exports up to three hops
 (`export { run } from './x'`, `export * from './x'`), does not evaluate TypeScript, and does not know
 your runner's output format beyond the summary lines above. A runner that prints two summary lines of
-the same kind is reported as `spoofed-summary`, never summed. Python, Go and other ecosystems are out
-of scope.
+the same kind is reported as `spoofed-summary`, never summed, and two kinds in one output as
+`conflicting-summary`. Python, Go and other ecosystems are out of scope: pytest's
+summary line is guarded, the tree scan of a Python project is not, and `go test` (`ok pkg 0.1s`)
+is still read as zero checks.
 
 **Single-file analysis, no cross-file resolution.** A test file whose `describe`/`it` calls live in a
 sibling helper — a table-driven factory such as `defineCoverageCases('config')` — is reported as
